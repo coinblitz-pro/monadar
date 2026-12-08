@@ -71,6 +71,11 @@ impl CounterHistory {
     }
 }
 
+// Votes per handled proposal, %, allowing one proposal still in flight.
+fn voted_share(votes: f64, handled: f64) -> f64 {
+    ((votes + 1.0).min(handled) / handled * 100.0).min(100.0)
+}
+
 #[derive(Default)]
 pub struct CollectorState {
     prev_block: Option<i64>,
@@ -312,8 +317,10 @@ pub fn build_tick_frame(state: &mut CollectorState, input: TickInput) -> BuiltFr
     // 10-minute window shows a voting outage. Right after a start the window
     // holds a few proposals and one export landing between the two counters
     // swings the ratio by several percent, so wait for about a minute of data.
+    // The endpoint reads both counters live, so a proposal handled but not yet
+    // voted on is normal: one vote short is not a miss.
     let voted_pct = match (state.votes_hist.over(now, ten_min), state.handled_hist.over(now, ten_min)) {
-        (Some(v), Some(h)) if h >= MIN_VOTED_SAMPLE => Some((v / h * 100.0).min(100.0)),
+        (Some(v), Some(h)) if h >= MIN_VOTED_SAMPLE => Some(voted_share(v, h)),
         _ => None,
     };
     let tps = state.tx_rate.push(now, m.tx_commits);
@@ -746,5 +753,13 @@ mod tests {
         assert!(!stuck_at(100, 4000));
         assert!(stuck_at(100, 5000));
         assert!(!stuck_at(101, 6000), "clears once blocks advance");
+    }
+
+    #[test]
+    fn one_vote_in_flight_is_not_a_miss() {
+        assert_eq!(voted_share(1999.0, 2000.0), 100.0);
+        assert_eq!(voted_share(2000.0, 2000.0), 100.0);
+        assert!(voted_share(1998.0, 2000.0) < 100.0);
+        assert!((voted_share(900.0, 1000.0) - 90.1).abs() < 1e-9);
     }
 }
