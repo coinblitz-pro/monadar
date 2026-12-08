@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use crate::alerts::{AlertProcessor, Check, MetricsState, RpcObs, WarnInput, check_warnings, firing};
 use crate::bft_log::{RoundTracker, start_bft_log_tail};
-use crate::config::{METRICS_URL, RPC_URL, settings};
+use crate::config::{RPC_URL, settings};
 use crate::event_history::{get_history, push_history};
 use crate::exec_log::{ExecSnapshot, ExecWindow, start_exec_log_tail};
 use crate::frame::{CollectorState, TickInput, build_tick_frame, error_frame, record_block, status_of};
@@ -11,31 +11,13 @@ use crate::http;
 use crate::ledger_log::start_ledger_tail;
 use crate::metric_snapshot::read_metrics_snapshot;
 use crate::notify::{NullNotifier, start_telegram_outbox};
-use crate::otlp::{Labels, OtlpReceiver, start_otlp_receiver};
 use crate::poll::{fetch_block_number, fetch_metrics_text};
 use crate::types::{Frame, FrameError, RoundSummary, Snapshot};
 
-// bft exports every second; no export for this long means the node isn't pushing.
-const OTLP_STALE_MS: i64 = 15_000;
 const LIVE_RPC_TIMEOUT: Duration = Duration::from_millis(500);
 
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
-}
-
-async fn start_metrics_source() -> Option<OtlpReceiver> {
-    let s = settings();
-    if s.otlp_listen.is_empty() {
-        eprintln!("metrics: scraping {METRICS_URL}");
-        return None;
-    }
-    let extra: Labels = s.node_key.iter().map(|k| ("secp_key".to_string(), k.clone())).collect();
-    let r = start_otlp_receiver(&s.otlp_listen, extra).await;
-    match &r {
-        Some(_) => eprintln!("metrics: OTLP receiver on {}", s.otlp_listen),
-        None => eprintln!("metrics: {} is busy (otelcol or a monadar daemon running?), scraping {METRICS_URL}", s.otlp_listen),
-    }
-    r
 }
 
 // What the journals say right now, whatever the state of RPC and metrics.
@@ -54,8 +36,6 @@ pub struct Collector {
     alerts: AlertProcessor,
     exec_log: Arc<Mutex<ExecWindow>>,
     bft_log: Arc<Mutex<RoundTracker>>,
-    otlp: Option<OtlpReceiver>,
-    started_at: i64,
     last_heartbeat: Option<Instant>,
 }
 
@@ -77,27 +57,11 @@ impl Collector {
         let bft_log = start_bft_log_tail();
         bft_log.lock().unwrap().configure_self(s.node_key.as_deref());
         start_ledger_tail(bft_log.clone());
-        Collector {
-            state: CollectorState::default(),
-            alerts,
-            exec_log: start_exec_log_tail(),
-            bft_log,
-            otlp: start_metrics_source().await,
-            started_at: now_ms(),
-            last_heartbeat: None,
-        }
+        Collector { state: CollectorState::default(), alerts, exec_log: start_exec_log_tail(), bft_log, last_heartbeat: None }
     }
 
-    // Ok(None): the OTLP receiver just started and has no export yet — not an outage.
-    async fn metrics_text(&self) -> Result<Option<String>, String> {
-        let Some(otlp) = &self.otlp else {
-            return fetch_metrics_text(METRICS_URL, Duration::from_secs(3)).await.map(Some);
-        };
-        match otlp.last_export() {
-            None if now_ms() - self.started_at < OTLP_STALE_MS => Ok(None),
-            Some(last) if now_ms() - last <= OTLP_STALE_MS => Ok(Some(otlp.text())),
-            _ => Err("no recent OTLP exports".into()),
-        }
+    async fn metrics_text(&self) -> Result<String, String> {
+        fetch_metrics_text(&settings().metrics_url, Duration::from_secs(3)).await
     }
 
     fn journals(&self) -> JournalView {
@@ -194,12 +158,17 @@ impl Collector {
         let metrics = self.metrics_text().await;
         let j = self.journals();
         let mt = match metrics {
-            Ok(Some(mt)) => mt,
-            Ok(None) => return self.degraded(ts, FrameError::Metrics, Some((block, obs, sample.bps)), MetricsState::Pending, j),
+            Ok(mt) => mt,
             Err(_) => return self.degraded(ts, FrameError::Metrics, Some((block, obs, sample.bps)), MetricsState::Down, j),
         };
 
-        let metrics = read_metrics_snapshot(&mt);
+        let mut metrics = read_metrics_snapshot(&mt);
+        // monad-bft's metrics have no secp_key label.
+        if metrics.node_key == "?"
+            && let Some(k) = &s.node_key
+        {
+            metrics.node_key = k.clone();
+        }
         // Without node_key in the config and before the journal told us, fall back to the secp_key label.
         self.bft_log.lock().unwrap().suggest_self(Some(&metrics.node_key));
         let built = build_tick_frame(

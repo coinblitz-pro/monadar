@@ -4,11 +4,11 @@ Needs Rust 1.88+.
 
 ```sh
 cargo build --release   # → target/release/monadar
-cargo test              # unit tests for parsing, frame math, metrics, OTLP, service generation
+cargo test              # unit tests for parsing, frame math, metrics, service generation
 cargo clippy --all-targets
 ```
 
-`src/fixture_replay.rs` replays bft/exec journals and raw OTLP exports captured on a mainnet
+`src/fixture_replay.rs` replays bft/exec journals and a metrics scrape captured on a mainnet
 validator and checks the results against reference numbers (`expected.json`, computed by the
 former TypeScript implementation). The fixtures (~100 MB) are not in the repo; point the test at
 an unpacked fixture directory:

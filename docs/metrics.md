@@ -1,16 +1,15 @@
 # Monad Node Metrics Reference
 
-monad-bft and monad-rpc push metrics over OTLP/gRPC to `--otel-endpoint` every
-`--record-metrics-interval-seconds` (1 s on our node). By default monadar receives them itself
-on `127.0.0.1:4317`. The older setup runs an OpenTelemetry Collector there and exposes them at
-`http://localhost:8889/metrics` in Prometheus text format; monadar can scrape that instead.
+monad-bft serves its metrics in Prometheus text format at `http://localhost:9143/metrics`
+(monad-rpc at `9144`, monad-archiver at `9145`), updated every
+`--record-metrics-interval-seconds` (1 s on our node). monadar scrapes `9143` every tick. The
+OpenTelemetry Collector and its `8888`/`8889` endpoints were retired in MF-18, so the node needs
+no `--otel-endpoint` for monadar.
 
 All BFT/consensus metrics are declared as `gauge` but most are monotonic counters (u64) that only increment. They reset to 0 on node restart.
 
-Labels come from the OTLP resource: `service_name`, `service_version`, `network`. The collector's
-Prometheus exporter adds `job` (= `service_name`), and its `resource` processor was configured to
-add `secp_key`; monadar's receiver adds both the same way (`secp_key` from `node_key` in its
-config). Below, names are given in the Prometheus form (dots replaced by underscores).
+Every series carries `service_name`, `service_version` and `network` labels. There is no
+`secp_key` label (otelcol used to add it); monadar takes our key from `node_key` in its config.
 
 ---
 
@@ -430,7 +429,7 @@ Requires `monad` user in `systemd-journal` group.
 | `monad-rpc` | JSON-RPC server (port 8080) |
 | `monad-ledger-tail` | Ledger event stream |
 | `monad-cruft` | Periodic maintenance |
-| `otelcol` | OpenTelemetry Collector (not needed with monadar's built-in OTLP receiver) |
+| `otelcol` | OpenTelemetry Collector, retired in MF-18 (`apt remove otelcol`) |
 
 ### RaptorCast (full node block delivery)
 

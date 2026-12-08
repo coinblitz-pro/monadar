@@ -1,7 +1,7 @@
 # monadar
 
 Monitoring for a [Monad](https://monad.xyz) validator. One static binary runs as a daemon next
-to the node: it reads the node's JSON-RPC (`eth_blockNumber`), receives its OTLP metrics, follows
+to the node: it reads the node's JSON-RPC (`eth_blockNumber`) and Prometheus metrics, follows
 the monad-bft and monad-execution journals, and sends Telegram alerts. A viewer attaches to the
 daemon and shows a live dashboard.
 
@@ -20,9 +20,8 @@ daemon and shows a live dashboard.
 
 - x86_64 Linux next to a Monad node (macOS works for development)
 - RPC at `http://localhost:8080`
-- Metrics: the node's `--otel-endpoint` pointing at `127.0.0.1:4317`, where monadar receives
-  them (no OpenTelemetry Collector needed), or a Prometheus endpoint at
-  `http://localhost:8889/metrics`
+- Metrics: monad-bft's Prometheus endpoint `http://localhost:9143/metrics` (no OpenTelemetry
+  Collector or `--otel-endpoint` needed)
 - Journal access (root or the `systemd-journal` group) for execution latency and leader rounds;
   rounds come from `monad-ledger-tail` (enable it: `systemctl enable --now monad-ledger-tail`)
   or from monad-bft logging at DEBUG

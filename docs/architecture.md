@@ -6,13 +6,13 @@ that connects to the daemon over a unix socket and renders the dashboard. The vi
 opened and closed freely without interrupting monitoring; multiple viewers can attach at once.
 
 ```
- daemon ──(RPC, OTLP metrics, journals → deltas, warnings, Telegram)──► Frame
+ daemon ──(RPC, metrics, journals → deltas, warnings, Telegram)──► Frame
    │  broadcast Frame as JSON lines over a unix socket
    ▼
  viewer ── connect, render dashboard, local Ctrl+O / Ctrl+H overlays
 ```
 
-The full tick runs once a second: the node exports metrics over OTLP once a second
+The full tick runs once a second: the node records its metrics once a second
 (`--record-metrics-interval-seconds 1`), and alerts and the log follow the tick. Between ticks,
 while a viewer is attached, the daemon polls local RPC every 100 ms and sends a frame whenever
 the block or the executed block (from the `monad-execution` journal) moves, so these two and the
@@ -28,7 +28,7 @@ checks and debugging.
 | Source | What monadar takes from it |
 |---|---|
 | JSON-RPC `eth_blockNumber` (`localhost:8080`) | The block number: the newest proposed block, ahead of execution. Polled every tick, and every 100 ms while a viewer is attached. |
-| OTLP metrics (`--otel-endpoint` → `127.0.0.1:4317`) | Counters and gauges: votes, commits, timeouts, TCs, peers, sessions, stake, sync, uptime, version, txpool, broadcast p99. See [metrics.md](metrics.md). Falls back to scraping `localhost:8889/metrics` when the port is taken. |
+| monad-bft Prometheus metrics (`localhost:9143/metrics`) | Counters and gauges: votes, commits, timeouts, TCs, peers, sessions, stake, sync, uptime, version, txpool, broadcast p99. Scraped every tick. See [metrics.md](metrics.md). |
 | `monad-execution` journal | `__exec_block` lines: the executed block and execution latency. |
 | `monad-ledger-tail` journal | Proposals with authors, TC rounds with their leaders, finalized blocks, block gas, proposal delay, finality. See [rounds.md](rounds.md). |
 | `monad-bft` journal (DEBUG) | Leader rounds, proposals, TCs, local timeouts, block sizes, forwarded transactions, our own key. See [rounds.md](rounds.md). |

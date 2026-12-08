@@ -66,7 +66,7 @@ unit's `ExecStart`, so the daemon runs with the same configuration.
   "log": { "file": "", "flush_sec": 60, "max_size_mb": 50, "keep": 5, "events": "" },
   "socket": "",
   "cpu": "",
-  "otlp": "127.0.0.1:4317",
+  "metrics": "http://localhost:9143/metrics",
   "node_key": "",
   "heartbeat_url": "",
   "heartbeat_sec": 60
@@ -84,14 +84,11 @@ unit's `ExecStart`, so the daemon runs with the same configuration.
   path of the persistent event log (defaults to `events.log` next to `file`).
 - **socket**: override the unix socket path.
 - **cpu**: `taskset` CPU list for the daemon.
-- **otlp**: address of the built-in OTLP/gRPC metrics receiver (default `127.0.0.1:4317`, the
-  same as the nodes' `--otel-endpoint`). monad-bft and monad-rpc push metrics to it directly, so
-  no OpenTelemetry Collector is needed. If the port is taken (an otelcol is still running),
-  monadar scrapes `http://localhost:8889/metrics` instead. The choice is made at startup, so
-  restart monadar after removing otelcol. Set `""` to always scrape.
-- **node_key**: the node's public secp256k1 key, reported as the `secp_key` label (otelcol used
-  to add it through its `resource` processor). monadar can learn it from the bft journal, but
-  only at DEBUG: set it when bft logs at INFO.
+- **metrics**: monad-bft's Prometheus endpoint (default `http://localhost:9143/metrics`),
+  scraped every tick.
+- **node_key**: the node's public secp256k1 key, shown in the header and used to find our
+  leader rounds. monad-bft's metrics don't carry it; monadar can learn it from the bft journal,
+  but only at DEBUG: set it when bft logs at INFO.
 - **heartbeat_url**: dead man's switch. The daemon GETs this URL every `heartbeat_sec` (default
   60) seconds, e.g. a [healthchecks.io](https://healthchecks.io) check or an Uptime Kuma push
   monitor. That service alerts when the pings stop. This is the only way to hear about the host,

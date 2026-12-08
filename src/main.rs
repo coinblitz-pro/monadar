@@ -22,7 +22,6 @@ mod log;
 mod metric_snapshot;
 mod metrics;
 mod notify;
-mod otlp;
 mod poll;
 mod protocol;
 mod render;
@@ -55,7 +54,7 @@ fn write_config_template() {
         "log": { "file": "", "flush_sec": 60, "max_size_mb": 50, "keep": 5, "events": "" },
         "socket": "",
         "cpu": "",
-        "otlp": "127.0.0.1:4317",
+        "metrics": "http://localhost:9143/metrics",
         "node_key": "",
         "heartbeat_url": "",
         "heartbeat_sec": 60,

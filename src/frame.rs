@@ -330,7 +330,7 @@ pub fn build_tick_frame(state: &mut CollectorState, input: TickInput) -> BuiltFr
     let dc = delta(m.commits, state.prev_commits);
 
     // Prefer the execution journal: it's real-time, whereas the metric lags by
-    // the OTLP export interval (~2-3 blocks at 0.4s/block).
+    // the metrics recording interval (~2-3 blocks at 0.4s/block).
     let exec = input.exec.stats;
     let exec_finalized = input.exec.last_block.is_none() && m.exec_block.is_some();
     let exec_block = input.exec.last_block.or(m.exec_block.map(|b| crate::format::js_round(b) as i64));

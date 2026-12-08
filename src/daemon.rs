@@ -21,8 +21,8 @@ use crate::types::{Frame, ServerMsg};
 
 const BACKLOG_LINES: usize = 200;
 
-// Metrics come with the node's OTLP export once a second, so the full tick
-// stays at 1s. In between, while someone is watching, the block and the
+// The node records its metrics once a second (--record-metrics-interval-seconds),
+// so the full tick stays at 1s. In between, while someone is watching, the block and the
 // execution height follow the chain (~0.3s per block): local RPC is polled
 // this often and viewers get a frame whenever either moves. RPC shows a new
 // block ~0.2s before journald delivers the bft line about it.

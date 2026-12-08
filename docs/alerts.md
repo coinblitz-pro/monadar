@@ -10,7 +10,7 @@ cells) and in the event history. Critical ones that persist `delay_ticks` go to 
 | `NOT VOTING` | critical | our vote counter has not grown for 5 s while blocks advanced |
 | `SYNCING` | critical | the node is state-syncing |
 | `MISSED ROUND` | critical | one of our leader rounds missed or failed in the last 10 min ([rounds.md](rounds.md)) |
-| `METRICS DOWN` | warning | no OTLP export for 15 s, or the metrics endpoint fails |
+| `METRICS DOWN` | warning | the metrics endpoint fails |
 | `BFT LOG SILENT` | warning | the bft journal fed monadar and has been silent for 60 s |
 | `LEDGER TAIL SILENT` | warning | the ledger-tail journal fed monadar and has been silent for 60 s |
 | `LATE` | warning | we timed out on a round the network completed ([rounds.md](rounds.md)) |
@@ -25,7 +25,7 @@ cells) and in the event history. Critical ones that persist `delay_ticks` go to 
 Thresholds are set by [flags or the config file](configuration.md#flags).
 
 `NOT VOTING` fires when our vote counter has not grown for 5 s while blocks advanced. The
-counter comes with the OTLP export, which can land a tick after the block, so a single flat
+counter is recorded once a second and can land a tick after the block, so a single flat
 tick is not reported.
 
 A rule whose data source is unavailable is **unknown**, not clear. When RPC is down, the

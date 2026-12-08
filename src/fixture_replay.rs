@@ -1,4 +1,4 @@
-// Replays logs and OTLP exports captured on a mainnet validator and checks the
+// Replays logs and metrics captured on a mainnet validator and checks the
 // results against the TS reference (expected.json, monadar 1b6dfc1). The
 // fixtures are ~100 MB, so they live outside the repo:
 //   MONADAR_FIXTURES=/path/to/2026-10-22 cargo test fixture -- --nocapture
@@ -12,7 +12,6 @@ use serde_json::{Value, json};
 use crate::bft_log::{BftEvent, RoundTracker, parse_bft_line, size_ratio};
 use crate::exec_log::{parse_exec_block_line, summarize};
 use crate::metric_snapshot::read_metrics_snapshot;
-use crate::otlp::{Labels, SeriesStore, decode_export_request};
 
 fn fixtures() -> Option<PathBuf> {
     let dir = PathBuf::from(std::env::var_os("MONADAR_FIXTURES")?);
@@ -100,18 +99,9 @@ fn fixture_replay_matches_ts_reference() {
     });
     assert_same("exec", &got, &expected["exec"]);
 
-    // otlp/*.bin → series store → metrics snapshot
-    let index: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(dir.join("otlp/index.json")).unwrap()).unwrap();
-    let mut store = SeriesStore::new(Labels::from([("secp_key".to_string(), node_key.to_string())]));
-    let mut last_export = 0;
-    for msg in &index {
-        let buf = std::fs::read(dir.join("otlp").join(msg["file"].as_str().unwrap())).unwrap();
-        let points = decode_export_request(&buf).unwrap();
-        assert_eq!(points.len() as u64, msg["points"].as_u64().unwrap(), "{msg}");
-        last_export = msg["t"].as_i64().unwrap();
-        store.ingest(points, last_export);
-    }
-    for (name, text) in [("otlp", store.text(last_export)), ("metrics.txt", std::fs::read_to_string(dir.join("metrics.txt")).unwrap())] {
+    // metrics.txt → metrics snapshot
+    {
+        let text = std::fs::read_to_string(dir.join("metrics.txt")).unwrap();
         let m = read_metrics_snapshot(&text);
         let got = json!({
             "ver": m.ver, "peers": m.peers, "stakeBps": m.stake_bps, "sessions": m.sessions, "syncing": m.syncing,
@@ -120,9 +110,9 @@ fn fixture_replay_matches_ts_reference() {
             "txCommits": m.tx_commits, "txpool": m.txpool, "fwd": m.fwd, "latP99": m.lat_p99,
             "syncProgress": m.sync_progress, "syncTarget": m.sync_target, "nodeKey": m.node_key, "network": m.network,
         });
-        assert_same(&format!("metrics_snapshot({name})"), &got, &expected["metrics_snapshot"]);
+        assert_same("metrics_snapshot", &got, &expected["metrics_snapshot"]);
     }
-    eprintln!("fixture replay: bft {kinds:?}, exec {} blocks, otlp {} messages: all match", samples.len(), index.len());
+    eprintln!("fixture replay: bft {kinds:?}, exec {} blocks: all match", samples.len());
 }
 
 // The same two hours of monad-bft (round lines only) and monad-ledger-tail

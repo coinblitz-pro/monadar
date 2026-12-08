@@ -81,15 +81,15 @@ pub struct VoteStall {
     pub blocks: i64,
 }
 
-// The vote counter arrives with the OTLP export, which can land a tick after
-// the block it covers, so one flat tick while blocks advance is normal.
+// The vote counter is recorded once a second, so it can lag the block it covers
+// by a tick: one flat tick while blocks advance is normal.
 const NOT_VOTING_MS: i64 = 5_000;
 
 #[derive(Clone, Copy, Debug)]
 pub enum MetricsState {
     Up(MetricObs),
     Down,
-    // Not known yet (OTLP receiver waiting for the first export).
+    // Not known yet (RPC down, so the tick never read metrics).
     Pending,
 }
 

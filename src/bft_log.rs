@@ -799,7 +799,7 @@ mod tests {
 
         let t = t0();
         let mut tr = RoundTracker::new();
-        tr.suggest_self(Some("?")); // OTLP without secp_key: label is "?"
+        tr.suggest_self(Some("?")); // metrics without secp_key: label is "?"
         tr.ingest(e.clone());
         tr.suggest_self(Some(OTHER)); // the metric label no longer overrides it
         tr.ingest(leader(1, ME, t));

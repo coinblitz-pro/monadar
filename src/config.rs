@@ -8,7 +8,8 @@ use crate::args::{CliArgs, parse_args};
 use crate::types::{THRESHOLD_KEYS, Thresholds};
 
 pub const RPC_URL: &str = "http://localhost:8080";
-pub const METRICS_URL: &str = "http://localhost:8889/metrics";
+// monad-bft serves its Prometheus metrics itself (otelcol was retired in MF-18).
+pub const METRICS_URL: &str = "http://localhost:9143/metrics";
 pub const BUILD_VERSION: &str = env!("MONADAR_BUILD_HASH");
 
 pub const DEFAULT_THRESHOLDS: Thresholds = Thresholds {
@@ -51,9 +52,9 @@ pub struct Config {
     pub log: Option<LogConfig>,
     pub cpu: Option<String>,
     pub socket: Option<String>,
-    // Built-in OTLP/gRPC receiver address ("" disables it → scrape METRICS_URL).
-    pub otlp: Option<String>,
-    // secp_key label to attach to OTLP metrics (otelcol used to add it via config).
+    // monad-bft's Prometheus endpoint (default METRICS_URL).
+    pub metrics: Option<String>,
+    // Our secp key: monad-bft's metrics don't carry it.
     pub node_key: Option<String>,
     // Dead man's switch: GET this URL every heartbeat_sec while the daemon runs
     // (healthchecks.io, Uptime Kuma push monitor, …), so an outside service
@@ -123,7 +124,7 @@ pub fn load_config(config_path: Option<&str>) -> Config {
         log,
         cpu: json.get("cpu").and_then(scalar),
         socket: non_empty(json.get("socket")),
-        otlp: json.get("otlp").and_then(scalar),
+        metrics: non_empty(json.get("metrics")),
         node_key: non_empty(json.get("node_key")),
         heartbeat_url: non_empty(json.get("heartbeat_url")),
         heartbeat_sec: number(json.get("heartbeat_sec")),
@@ -137,9 +138,7 @@ pub struct Settings {
     pub interval: Duration,
     pub socket: Option<String>,
     pub cpu: Option<String>,
-    // Where monad-bft/monad-rpc push OTLP (their --otel-endpoint). If the port is
-    // taken (an otelcol is running) the collector falls back to METRICS_URL.
-    pub otlp_listen: String,
+    pub metrics_url: String,
     pub node_key: Option<String>,
     pub thresholds: Thresholds,
     pub log_file: Option<String>,
@@ -177,7 +176,7 @@ impl Settings {
             interval: Duration::from_secs(args.interval_sec),
             socket: args.socket.clone().or(config.socket.clone()),
             cpu: args.cpu.clone().or(config.cpu.clone()).filter(|s| !s.is_empty()),
-            otlp_listen: config.otlp.clone().unwrap_or_else(|| "127.0.0.1:4317".into()),
+            metrics_url: config.metrics.clone().unwrap_or_else(|| METRICS_URL.into()),
             node_key: config.node_key.clone(),
             thresholds,
             log_file,
